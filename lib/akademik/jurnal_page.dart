@@ -10,14 +10,57 @@ class JurnalPage extends StatefulWidget {
 }
 
 class _JurnalPageState extends State<JurnalPage> {
+  final _ctrl = TextEditingController();
+  String _q = '';
   String _kat = 'Semua';
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final kats = ['Semua', ...{for (final j in jurnal) j['kategori'] as String}];
-    final hasil = jurnal.where((j) => _kat == 'Semua' || j['kategori'] == _kat).toList();
+    final hasil = jurnal.where((j) {
+      final cocokKat = _kat == 'Semua' || j['kategori'] == _kat;
+      final cocokCari =
+          '${j['judul']} ${j['penulis']}'.toLowerCase().contains(_q.toLowerCase());
+      return cocokKat && cocokCari;
+    }).toList();
+
     return AppPage(title: 'Jurnal', children: [
-      InkHeader(label: 'JURNAL', title: 'Referensi Ilmiah', stats: [('${jurnal.length}', 'Jurnal')]),
+      InkHeader(label: 'JURNAL', title: 'Referensi Ilmiah', stats: [
+        ('${jurnal.length}', 'Jurnal'),
+        ('${kats.length - 1}', 'Kategori'),
+      ]),
+      TextField(
+        controller: _ctrl,
+        onChanged: (v) => setState(() => _q = v),
+        decoration: InputDecoration(
+          hintText: 'Cari judul atau penulis...',
+          prefixIcon: const Icon(Icons.search_rounded, color: C.muted),
+          suffixIcon: _q.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close_rounded, color: C.muted),
+                  onPressed: () {
+                    _ctrl.clear();
+                    setState(() => _q = '');
+                  },
+                ),
+          filled: true,
+          fillColor: C.card,
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: C.line)),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: C.line)),
+          focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: C.ink)),
+        ),
+      ),
+      const SizedBox(height: 12),
       SizedBox(
         height: 40,
         child: ListView.separated(
@@ -50,6 +93,10 @@ class _JurnalPageState extends State<JurnalPage> {
         child: Column(
           key: ValueKey(_kat),
           children: [
+            if (hasil.isEmpty)
+              const Padding(
+                  padding: EdgeInsets.all(30),
+                  child: Center(child: Text('Jurnal tidak ditemukan', style: TextStyle(color: C.muted)))),
             for (final j in hasil)
               AppCard(
                 onTap: () => Navigator.push(context, fadeSlide(JurnalDetail(j))),
