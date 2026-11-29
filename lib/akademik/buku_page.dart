@@ -33,20 +33,73 @@ class BukuPage extends StatefulWidget {
 }
 
 class _BukuPageState extends State<BukuPage> {
+  final _ctrl = TextEditingController();
   String _q = '';
+  String _kat = 'Semua';
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Widget _chips(List<String> kats) => SizedBox(
+        height: 40,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: kats.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (_, i) {
+            final on = kats[i] == _kat;
+            return GestureDetector(
+              onTap: () => setState(() => _kat = kats[i]),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: on ? C.ink : C.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: on ? C.ink : C.line),
+                ),
+                child: Text(kats[i],
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: on ? C.cream : C.ink)),
+              ),
+            );
+          },
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final hasil = buku
-        .where((b) => '${b['judul']} ${b['penulis']}'.toLowerCase().contains(_q.toLowerCase()))
-        .toList();
+    final kats = ['Semua', ...{for (final b in buku) b['kategori'] as String}];
+    final hasil = buku.where((b) {
+      final cocokKat = _kat == 'Semua' || b['kategori'] == _kat;
+      final cocokCari =
+          '${b['judul']} ${b['penulis']}'.toLowerCase().contains(_q.toLowerCase());
+      return cocokKat && cocokCari;
+    }).toList();
+
     return AppPage(title: 'Buku', children: [
-      InkHeader(label: 'BUKU', title: 'Perpustakaan Digital', stats: [('${buku.length}', 'Koleksi')]),
+      InkHeader(label: 'BUKU', title: 'Perpustakaan Digital', stats: [
+        ('${buku.length}', 'Koleksi'),
+        ('${kats.length - 1}', 'Kategori'),
+      ]),
       TextField(
+        controller: _ctrl,
         onChanged: (v) => setState(() => _q = v),
         decoration: InputDecoration(
           hintText: 'Cari judul atau penulis...',
           prefixIcon: const Icon(Icons.search_rounded, color: C.muted),
+          suffixIcon: _q.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close_rounded, color: C.muted),
+                  onPressed: () {
+                    _ctrl.clear();
+                    setState(() => _q = '');
+                  },
+                ),
           filled: true,
           fillColor: C.card,
           border: OutlineInputBorder(
@@ -57,6 +110,8 @@ class _BukuPageState extends State<BukuPage> {
               borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: C.ink)),
         ),
       ),
+      const SizedBox(height: 12),
+      _chips(kats),
       const SizedBox(height: 14),
       if (hasil.isEmpty)
         const Padding(
